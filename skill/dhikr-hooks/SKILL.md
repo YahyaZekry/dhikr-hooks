@@ -17,10 +17,15 @@ Repo: https://github.com/YahyaZekry/dhikr-hooks
 - `dhikr_hooks.py` is the whole engine: stdlib only, no dependencies.
 - Every agent reply calls `on_reply()`. It counts replies and tracks how long
   the user has worked without a pause, using a state file under a file lock.
-- Every `remind_every_replies` replies it returns the next dhikr in the
-  `ADHKAR` rotation. After `break_after_minutes` of nonstop work it returns a
-  break reminder, repeated every `break_repeat_minutes`. A pause longer than
+- With `trigger: "replies"` it returns the next dhikr every
+  `remind_every_replies` replies; with `trigger: "minutes"`, with the first
+  reply after `remind_every_minutes`. The list is the config's `adhkar`, or
+  `DEFAULT_ADHKAR` when unset. `display` picks the language.
+- After `break_after_minutes` of nonstop work it returns a break reminder,
+  repeated every `break_repeat_minutes`. A pause longer than
   `idle_reset_minutes` restarts the work timer.
+- On the very first reply, if there is no config file, it shows a one-time
+  tip with the exact `setup` command for that install.
 - It never reads prompts or replies, and makes no network requests.
 
 ## How each agent shows the reminder
@@ -50,9 +55,20 @@ After installing:
 
 ## Configure
 
-Settings live in `~/.config/dhikr-hooks/config.json`. Unknown keys are
-ignored. The keys and their defaults are in `DEFAULT_CONFIG` in
-`dhikr_hooks.py`.
+The user's way: `python3 <path>/dhikr_hooks.py setup`, an interactive wizard
+(timing, language, adhkar list, breaks). It needs a real terminal, so an agent
+should not try to drive it. To configure on the user's behalf, ask them the
+same questions and write `~/.config/dhikr-hooks/config.json` directly:
+
+```json
+{"trigger": "minutes", "remind_every_minutes": 30, "display": "arabic+english",
+ "adhkar": [{"arabic": "الحمد لله", "transliteration": "Alhamdulillah", "meaning": "All praise is due to Allah"}]}
+```
+
+- `display`: `"arabic"`, `"english"`, `"arabic+english"` or `"all"`.
+- Omit `adhkar` (or set it to null) to use the built-in list.
+- Unknown keys are ignored. All keys and their defaults are in
+  `DEFAULT_CONFIG` in `dhikr_hooks.py`.
 
 - `python3 dhikr_hooks.py config` prints the settings in use.
 - The environment variables `DHIKR_HOOKS_CONFIG` and `DHIKR_HOOKS_HOME`

@@ -34,8 +34,8 @@ Long sessions with an AI agent pull you in. Hours pass, and you forget to
 remember Allah, and forget to stand up. dhikr-hooks adds a small, quiet
 pause to that loop:
 
-- **A dhikr every few replies.** One at a time, a different one each time, in
-  Arabic with transliteration and meaning.
+- **A dhikr every few replies or minutes.** One at a time, a different one
+  each time, in Arabic, English, or both. Use the built-in list or your own.
 - **A break reminder** after an hour of nonstop work. It repeats every 20
   minutes until you actually take a break.
 - **Never in the agent's way.** It's a hook, not a prompt or a skill. The
@@ -108,6 +108,35 @@ otherwise.
 
 Requirements: Python 3.9+, on Linux or macOS. No other dependencies.
 
+## Set it up your way
+
+After installing, your agent's first reply shows a one-time tip with the
+exact command for your machine. Run it in a terminal:
+
+```bash
+python3 /path/to/dhikr_hooks.py setup
+```
+
+It asks four questions:
+
+1. **When?** Every few agent replies, or every few minutes.
+2. **Which language?** Arabic only, English meaning only, Arabic + English,
+   or all three (Arabic, transliteration and meaning).
+3. **Which adhkar?** It shows the list. Keep it, remove some, edit them, or
+   add your own.
+4. **Breaks?** After how many minutes of nonstop work to remind you (or never).
+
+Your answers are saved to `~/.config/dhikr-hooks/config.json`, which every
+agent shares. Run `setup` again any time to change them.
+
+Where the script lives, depending on how you installed it:
+
+| Installed with | Path |
+| --- | --- |
+| Claude Code | `~/.claude/plugins/cache/dhikr-hooks/dhikr-hooks/<version>/dhikr_hooks.py` |
+| Codex | `~/.codex/plugins/cache/dhikr-hooks/dhikr-hooks/<version>/dhikr_hooks.py` |
+| Hermes Agent | `~/.hermes/plugins/dhikr-hooks/dhikr_hooks.py` |
+
 ### Check that it works
 
 ```bash
@@ -115,43 +144,34 @@ python3 dhikr_hooks.py test            # print both reminders now
 python3 dhikr_hooks.py test --notify   # also send them as desktop notifications
 ```
 
-## Settings
+### All settings
 
-Everything works without a config file. To change something, create
-`~/.config/dhikr-hooks/config.json`:
-
-```json
-{
-  "remind_every_replies": 10,
-  "break_after_minutes": 60,
-  "break_repeat_minutes": 20,
-  "idle_reset_minutes": 15,
-  "show_transliteration": true,
-  "show_meaning": true,
-  "desktop_notify": false,
-  "sound": "auto"
-}
-```
+`setup` covers the main choices. You can also edit the config file by hand:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `remind_every_replies` | `10` | One dhikr every N agent replies. `0` turns it off. |
+| `trigger` | `"replies"` | `"replies"` or `"minutes"`. |
+| `remind_every_replies` | `10` | With `"replies"`: one dhikr every N agent replies. `0` turns it off. |
+| `remind_every_minutes` | `30` | With `"minutes"`: one dhikr with your first agent reply after N minutes. |
+| `display` | `"all"` | `"arabic"`, `"english"`, `"arabic+english"` or `"all"`. |
+| `adhkar` | built-in list | Your own list: `[{"arabic": "...", "transliteration": "...", "meaning": "..."}]`. |
 | `break_after_minutes` | `60` | Minutes of nonstop work before a break reminder. `0` turns it off. |
 | `break_repeat_minutes` | `20` | How often to repeat the break reminder if you keep working. |
 | `idle_reset_minutes` | `15` | A pause this long counts as a break and restarts the timer. |
-| `show_transliteration` | `true` | Show the Latin transliteration under the Arabic. |
-| `show_meaning` | `true` | Show the English meaning. |
 | `desktop_notify` | `false` | Claude Code and Codex: also send a desktop notification. Hermes always does. |
 | `sound` | `"auto"` | Sound for desktop notifications: `"auto"`, a path to a sound file, or `""` for silence. |
 
 `python3 dhikr_hooks.py config` prints the settings in use.
+
+Reminders appear when your agent replies, because that's when hooks run. With
+`"minutes"`, a dhikr appears with your first reply after the time has passed.
 
 Desktop notifications use `notify-send` on Linux and `osascript` on macOS.
 On Linux they stay on screen until you close them, so you don't miss them.
 
 ## The adhkar
 
-The reminders rotate through these:
+The built-in list. Run `setup` to remove, edit or add your own.
 
 | | Dhikr |
 | --- | --- |
