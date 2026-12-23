@@ -70,7 +70,7 @@ ignored. The keys and their defaults are in `DEFAULT_CONFIG` in
 - No notification on Linux at all: run `notify-send test`. If that shows
   nothing, the desktop's notification daemon or Do Not Disturb is the cause,
   not dhikr-hooks.
-- To test the hook by hand: `echo '{}' | python3 dhikr_hooks.py hook stop`.
+- To test the hook by hand: `python3 dhikr_hooks.py hook stop < /dev/null`.
   With a temporary config that sets `"remind_every_replies": 1`, it prints a
   `systemMessage`.
 
