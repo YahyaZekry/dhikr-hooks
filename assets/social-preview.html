@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body { background: radial-gradient(1100px 700px at 15% 0%, #134e4a 0%, #0b1f1d 55%, #070f0e 100%);
+         font-family: "Inter", "Noto Sans", sans-serif; color: #f0fdfa; position: relative; }
+  .left { position: absolute; left: 80px; top: 120px; width: 560px; }
+  .left img { width: 120px; height: 120px; }
+  h1 { font-size: 68px; font-weight: 800; letter-spacing: -.02em; margin: 22px 0 14px; }
+  .tag { font-size: 26px; line-height: 1.4; color: #a7f3d0; }
+  .agents { margin-top: 28px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .agents span { font-size: 17px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(94,234,212,.45); color: #5eead4; }
+  .card { position: absolute; left: 690px; top: 150px; width: 520px; background: #0d1117; border-radius: 18px;
+          box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.07); overflow: hidden;
+          font-family: "FiraCode Nerd Font Mono", "DejaVu Sans Mono", monospace; }
+  .bar { height: 38px; background: #161b22; display: flex; align-items: center; padding: 0 16px; gap: 8px; }
+  .dot { width: 13px; height: 13px; border-radius: 50%; }
+  .body { padding: 22px 24px 26px; font-size: 16px; line-height: 1.55; color: #c9d1d9; }
+  .b { color: #5eead4; }
+  .ok { color: #3fb950; }
+  .notice { margin-top: 16px; border-left: 3px solid #fbbf24; background: linear-gradient(90deg, rgba(251,191,36,.12), rgba(251,191,36,0));
+            padding: 12px 16px; border-radius: 0 10px 10px 0; }
+  .lab { font-size: 13px; color: #fbbf24; margin-bottom: 4px; }
+  .t { color: #f0f6fc; font-weight: 600; }
+  .ar { font-family: "Noto Naskh Arabic", serif; font-size: 30px; color: #fde68a; direction: rtl; text-align: left; unicode-bidi: plaintext; margin: 6px 0 2px; }
+  .tr { color: #e5e7eb; font-size: 15px; }
+  .verse { position: absolute; left: 80px; bottom: 48px; font-family: "Noto Naskh Arabic", serif; font-size: 24px; color: #99f6e4; opacity: .75; }
+</style></head>
+<body>
+  <div class="left">
+    <img src="logo.svg">
+    <h1>dhikr-hooks</h1>
+    <div class="tag">A gentle reminder to remember Allah, and to rest, while you code with AI agents.</div>
+    <div class="agents"><span>Claude Code</span><span>Codex</span><span>Hermes Agent</span></div>
+  </div>
+  <div class="card">
+    <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span></div>
+    <div class="body">
+      <div><span class="b">●</span> Added rate limiting to POST /login.</div>
+      <div>&nbsp;&nbsp;Tests: <span class="ok">12 passed</span>.</div>
+      <div class="notice">
+        <div class="lab">⎿ dhikr-hooks · shown to you only</div>
+        <div class="t">🤍 <span style="font-family:'Noto Naskh Arabic',serif;font-size:18px">اذكر الله</span> · Remember Allah</div>
+        <div class="ar">سبحان الله وبحمده، سبحان الله العظيم</div>
+        <div class="tr">Subhan Allahi wa bihamdihi, Subhan Allahil-Azim</div>
+      </div>
+    </div>
+  </div>
+  <div class="verse">أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ</div>
+</body></html>
