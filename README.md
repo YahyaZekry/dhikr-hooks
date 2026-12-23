@@ -168,15 +168,12 @@ Want another one added? [Suggest a dhikr](https://github.com/YahyaZekry/dhikr-ho
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["You send a prompt"] --> B["Agent replies"]
-    B --> C["Stop hook: dhikr_hooks.py"]
-    C -->|"every N replies"| D["A dhikr"]
-    C -->|"after 1h nonstop"| E["A break reminder"]
-    D --> F["Shown to you only"]
-    E --> F
-    C -.->|"nothing"| G[("Model context")]
+```
+agent replies ──▶ Stop hook (dhikr_hooks.py)
+                    │
+                    ├── every N replies ────▶ a dhikr ─────────────┐
+                    ├── after 1h nonstop ───▶ a break reminder ────┴──▶ shown to you only
+                    └── model context ──────▶ nothing added
 ```
 
 The hook runs after each reply. It counts replies and keeps track of how long
