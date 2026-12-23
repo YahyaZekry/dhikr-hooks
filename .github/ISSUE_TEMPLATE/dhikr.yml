@@ -1,0 +1,29 @@
+name: 🤍 Suggest a dhikr
+description: Suggest a dhikr to add to the rotation.
+labels: [dhikr]
+body:
+  - type: input
+    id: arabic
+    attributes:
+      label: Arabic text
+    validations:
+      required: true
+  - type: input
+    id: transliteration
+    attributes:
+      label: Transliteration
+    validations:
+      required: true
+  - type: input
+    id: meaning
+    attributes:
+      label: Meaning in English
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: For example a Quran verse or a hadith reference.
+    validations:
+      required: true

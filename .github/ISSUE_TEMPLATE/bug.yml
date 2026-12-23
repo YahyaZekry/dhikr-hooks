@@ -1,0 +1,27 @@
+name: 🐞 Bug report
+description: Something doesn't work as expected.
+labels: [bug]
+body:
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: [Claude Code, Codex CLI, ChatGPT desktop app, Hermes Agent, Other]
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: e.g. Arch Linux with KDE Plasma 6, macOS 15
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output of `python3 dhikr_hooks.py config` and `python3 dhikr_hooks.py test`
+      render: text

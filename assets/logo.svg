@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b3b33"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
+    <radialGradient id="bead" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fef3c7"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#b45309"/></radialGradient>
+    <linearGradient id="tassel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#5eead4" stop-opacity=".3"/><stop offset="1" stop-color="#5eead4" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#glow)"/>
+  <circle cx="217.8" cy="389.3" r="11" fill="url(#bead)"/><circle cx="190.8" cy="379.9" r="11" fill="url(#bead)"/><circle cx="165.9" cy="365.8" r="11" fill="url(#bead)"/><circle cx="144.0" cy="347.5" r="11" fill="url(#bead)"/><circle cx="125.8" cy="325.5" r="11" fill="url(#bead)"/><circle cx="111.8" cy="300.6" r="11" fill="url(#bead)"/><circle cx="102.5" cy="273.6" r="11" fill="url(#bead)"/><circle cx="98.3" cy="245.3" r="11" fill="url(#bead)"/><circle cx="99.2" cy="216.7" r="11" fill="url(#bead)"/><circle cx="105.2" cy="188.8" r="11" fill="url(#bead)"/><circle cx="116.2" cy="162.4" r="11" fill="url(#bead)"/><circle cx="131.7" cy="138.5" r="11" fill="url(#bead)"/><circle cx="151.3" cy="117.7" r="11" fill="url(#bead)"/><circle cx="174.3" cy="100.7" r="11" fill="url(#bead)"/><circle cx="200.0" cy="88.2" r="11" fill="url(#bead)"/><circle cx="227.5" cy="80.6" r="11" fill="url(#bead)"/><circle cx="256.0" cy="78.0" r="11" fill="url(#bead)"/><circle cx="284.5" cy="80.6" r="11" fill="url(#bead)"/><circle cx="312.0" cy="88.2" r="11" fill="url(#bead)"/><circle cx="337.7" cy="100.7" r="11" fill="url(#bead)"/><circle cx="360.7" cy="117.7" r="11" fill="url(#bead)"/><circle cx="380.3" cy="138.5" r="11" fill="url(#bead)"/><circle cx="395.8" cy="162.4" r="11" fill="url(#bead)"/><circle cx="406.8" cy="188.8" r="11" fill="url(#bead)"/><circle cx="412.8" cy="216.7" r="11" fill="url(#bead)"/><circle cx="413.7" cy="245.3" r="11" fill="url(#bead)"/><circle cx="409.5" cy="273.6" r="11" fill="url(#bead)"/><circle cx="400.2" cy="300.6" r="11" fill="url(#bead)"/><circle cx="386.2" cy="325.5" r="11" fill="url(#bead)"/><circle cx="368.0" cy="347.5" r="11" fill="url(#bead)"/><circle cx="346.1" cy="365.8" r="11" fill="url(#bead)"/><circle cx="321.2" cy="379.9" r="11" fill="url(#bead)"/><circle cx="294.2" cy="389.3" r="11" fill="url(#bead)"/>
+  <ellipse cx="256" cy="400" rx="12.5" ry="16" fill="url(#bead)"/>
+  <path d="M248 413 L240 462 Q256 468 272 462 L264 413 Z" fill="url(#tassel)"/>
+  <path d="M250 422 L246 460 M256 422 L256 463 M262 422 L266 460" stroke="#92400e" stroke-width="2" opacity=".5"/>
+  <path d="M194 192 L250 236 L194 280" fill="none" stroke="#f0fdfa" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="266" y="266" width="62" height="20" rx="10" fill="#fbbf24"/>
+</svg>

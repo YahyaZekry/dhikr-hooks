@@ -1,0 +1,16 @@
+name: 💡 Idea or feature
+description: Suggest a feature, a new agent, or an improvement.
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would you like dhikr-hooks to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it would help
+      description: What problem does it solve for you?

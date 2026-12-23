@@ -1,0 +1,116 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 960px; height: 440px; overflow: hidden; }
+  body { background: radial-gradient(1200px 700px at 20% 0%, #134e4a 0%, #0b1f1d 55%, #070f0e 100%);
+         font-family: "FiraCode Nerd Font Mono", "DejaVu Sans Mono", monospace; color: #d1d5db; position: relative; }
+  .win { position: absolute; left: 40px; top: 30px; width: 640px; height: 380px; background: #0d1117;
+         border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); overflow: hidden; }
+  .bar { height: 34px; background: #161b22; display: flex; align-items: center; padding: 0 14px; gap: 8px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .title { flex: 1; text-align: center; font-size: 12.5px; color: #8b949e; margin-right: 52px; }
+  .body { padding: 18px 20px; font-size: 14.5px; line-height: 1.55; }
+  .prompt { color: #f0f6fc; }
+  .prompt .sym { color: #5eead4; }
+  .cursor { display: inline-block; width: 8px; height: 17px; background: #5eead4; vertical-align: -3px; margin-left: 1px; }
+  .muted { color: #8b949e; }
+  .reply { color: #c9d1d9; }
+  .reply .b { color: #5eead4; }
+  .ok { color: #3fb950; }
+  .later { display: inline-block; margin: 2px 0 12px; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+           background: rgba(251,191,36,.12); color: #fbbf24; border: 1px solid rgba(251,191,36,.35); }
+  .notice { margin-top: 14px; border-left: 3px solid #fbbf24; background: linear-gradient(90deg, rgba(251,191,36,.10), rgba(251,191,36,0));
+            padding: 10px 14px; border-radius: 0 8px 8px 0; }
+  .notice .lab { font-size: 11.5px; color: #fbbf24; letter-spacing: .04em; margin-bottom: 4px; }
+  .notice .t { color: #f0f6fc; font-weight: 600; }
+  .ar { font-family: "Noto Naskh Arabic", serif; font-size: 25px; color: #fde68a; direction: rtl; text-align: left; unicode-bidi: plaintext; margin: 4px 0 2px; }
+  .tr { color: #e5e7eb; font-size: 13.5px; }
+  .mean { color: #9ca3af; font-size: 13px; font-style: italic; }
+  .side { position: absolute; left: 708px; top: 40px; width: 220px; color: #99f6e4; }
+  .side h1 { font-family: "Inter", "Noto Sans", sans-serif; font-size: 26px; color: #f0fdfa; margin: 14px 0 8px; letter-spacing: -.01em; }
+  .side p { font-family: "Noto Sans", sans-serif; font-size: 14px; line-height: 1.5; color: #a7f3d0; opacity: .9; }
+  .side .pill { display: inline-block; margin-top: 14px; font-family: "Noto Sans", sans-serif; font-size: 12px; padding: 4px 10px;
+                border-radius: 999px; border: 1px solid rgba(94,234,212,.4); color: #5eead4; }
+  .toast { position: absolute; left: 700px; width: 244px; background: rgba(22,27,34,.96); border-radius: 12px;
+           box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08); padding: 12px 14px; font-family: "Noto Sans", sans-serif; }
+  .toast .app { font-size: 11px; color: #8b949e; margin-bottom: 4px; display: flex; gap: 6px; align-items: center; }
+  .toast .tt { font-size: 13.5px; color: #f0f6fc; font-weight: 600; }
+  .toast .tb { font-size: 12.5px; color: #c9d1d9; margin-top: 3px; line-height: 1.4; }
+</style></head>
+<body>
+<div class="win">
+  <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>
+    <div class="title">~/projects/my-app — your AI coding agent</div></div>
+  <div class="body" id="term"></div>
+</div>
+<div class="side" id="side">
+  <img src="../logo.svg" width="64" height="64">
+  <h1>dhikr-hooks</h1>
+  <p>A gentle reminder to remember Allah — and to rest — while you code with AI agents.</p>
+  <span class="pill">never sent to the model</span>
+</div>
+<div class="toast" id="toast" style="display:none">
+  <div class="app"><img src="../logo.svg" width="14" height="14"> dhikr-hooks · now</div>
+  <div class="tt">☕ Time for a break · 1h 00m nonstop</div>
+  <div class="tb">Stand up, rest your eyes, and drink some water.</div>
+</div>
+<script>
+const P1 = "add rate limiting to the login endpoint";
+const P2 = "run the migrations and fix any failures";
+const SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3);
+function typed(s, t0, t, cps) { const n = Math.max(0, Math.min(s.length, Math.floor((t - t0) * cps))); return s.slice(0, n); }
+function fade(t, t0, d = .45) { const k = ease((t - t0) / d); return `opacity:${k};transform:translateY(${(1 - k) * 8}px)`; }
+
+const DHIKR = `<div class="notice" style="{S}">
+  <div class="lab">⎿ dhikr-hooks</div>
+  <div class="t">🤍 <span style="font-family:'Noto Naskh Arabic',serif;font-size:16px">اذكر الله</span> · Remember Allah</div>
+  <div class="ar">سبحان الله وبحمده، سبحان الله العظيم</div>
+  <div class="tr">Subhan Allahi wa bihamdihi, Subhan Allahil-Azim</div>
+  <div class="mean">“Glory be to Allah and praise be to Him; glory be to Allah, the Most Great”</div></div>`;
+const BREAK = `<div class="notice" style="{S}">
+  <div class="lab">⎿ dhikr-hooks</div>
+  <div class="t">☕ Time for a break · 1h 00m nonstop</div>
+  <div class="tr" style="margin-top:4px">Stand up, rest your eyes, and drink some water.</div></div>`;
+
+function scene(t) {
+  let h = "";
+  const cur = (on) => on && Math.floor(t * 2.2) % 2 === 0 ? '<span class="cursor"></span>' : '';
+  if (t < 8.6) {
+    // scene 1: a normal turn, then the dhikr reminder
+    const p = typed(P1, 0.3, t, 26);
+    h += `<div class="prompt"><span class="sym">›</span> ${p}${cur(t < 2.2)}</div>`;
+    if (t >= 2.2 && t < 3.6) h += `<div class="muted" style="margin-top:8px">${SPIN[Math.floor(t * 12) % 10]} Working…</div>`;
+    if (t >= 3.6) {
+      h += `<div class="reply" style="margin-top:8px;${fade(t, 3.6, .3)}"><span class="b">●</span> Added a token-bucket limiter to <b>POST /login</b> (5 req/min per IP).</div>`;
+      h += `<div class="reply" style="${fade(t, 3.9, .3)}">&nbsp;&nbsp;Updated the tests: <span class="ok">12 passed</span>.</div>`;
+    }
+    if (t >= 4.8) h += DHIKR.replace("{S}", fade(t, 4.8, .6));
+  } else {
+    const t2 = t - 8.6;
+    h += `<div class="later" style="${fade(t2, 0, .35)}">⏱ 1 hour of nonstop work later…</div>`;
+    const p = typed(P2, 0.5, t2, 26);
+    h += `<div class="prompt"><span class="sym">›</span> ${p}${cur(t2 < 2.3)}</div>`;
+    if (t2 >= 2.3 && t2 < 3.5) h += `<div class="muted" style="margin-top:8px">${SPIN[Math.floor(t * 12) % 10]} Working…</div>`;
+    if (t2 >= 3.5) {
+      h += `<div class="reply" style="margin-top:8px;${fade(t2, 3.5, .3)}"><span class="b">●</span> Ran 3 migrations. Fixed a missing index on <b>sessions.user_id</b>.</div>`;
+      h += `<div class="reply" style="${fade(t2, 3.8, .3)}">&nbsp;&nbsp;All migrations applied: <span class="ok">done</span>.</div>`;
+    }
+    if (t2 >= 4.6) h += BREAK.replace("{S}", fade(t2, 4.6, .6));
+  }
+  document.getElementById("term").innerHTML = h;
+  // desktop toast slides in during scene 2 (optional desktop notifications)
+  const toast = document.getElementById("toast"), side = document.getElementById("side");
+  const tt = t - 8.6 - 4.9;
+  if (tt >= 0) {
+    const k = ease(tt / .5);
+    toast.style.display = "block"; toast.style.top = "282px";
+    toast.style.opacity = k; toast.style.transform = `translateX(${(1 - k) * 40}px)`;
+  } else toast.style.display = "none";
+  side.style.opacity = 1;
+}
+const q = new URLSearchParams(location.search);
+scene(parseFloat(q.get("t") || "6"));
+</script>
+</body></html>
