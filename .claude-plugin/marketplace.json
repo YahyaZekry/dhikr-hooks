@@ -1,0 +1,13 @@
+{
+  "name": "dhikr-hooks",
+  "owner": {
+    "name": "Yahya Zekry"
+  },
+  "plugins": [
+    {
+      "name": "dhikr-hooks",
+      "source": "./",
+      "description": "Gentle dhikr and break reminders while you work with AI coding agents. Shown to you only; nothing is added to the model's context."
+    }
+  ]
+}

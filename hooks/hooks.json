@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/dhikr_hooks.py\" hook stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

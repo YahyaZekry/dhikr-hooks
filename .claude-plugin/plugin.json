@@ -1,0 +1,18 @@
+{
+  "name": "dhikr-hooks",
+  "version": "0.1.0",
+  "description": "Gentle dhikr and break reminders while you work with AI coding agents. Shown to you only; nothing is added to the model's context.",
+  "author": {
+    "name": "Yahya Zekry"
+  },
+  "homepage": "https://github.com/YahyaZekry/dhikr-hooks",
+  "repository": "https://github.com/YahyaZekry/dhikr-hooks",
+  "license": "MIT",
+  "keywords": [
+    "dhikr",
+    "islam",
+    "reminder",
+    "break",
+    "hooks"
+  ]
+}

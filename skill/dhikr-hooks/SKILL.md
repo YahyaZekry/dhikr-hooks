@@ -1,0 +1,84 @@
+---
+name: dhikr-hooks
+description: Use when installing, configuring or debugging dhikr-hooks. Covers all agents.
+---
+
+# dhikr-hooks
+
+dhikr-hooks shows dhikr and break reminders to the user while they work with
+an AI coding agent. It is a hook, so the model never sees the reminders.
+Keep it that way: never move reminder text into prompts, context, skills or
+system messages that the model reads.
+
+Repo: https://github.com/YahyaZekry/dhikr-hooks
+
+## How it works
+
+- `dhikr_hooks.py` is the whole engine: stdlib only, no dependencies.
+- Every agent reply calls `on_reply()`. It counts replies and tracks how long
+  the user has worked without a pause, using a state file under a file lock.
+- Every `remind_every_replies` replies it returns the next dhikr in the
+  `ADHKAR` rotation. After `break_after_minutes` of nonstop work it returns a
+  break reminder, repeated every `break_repeat_minutes`. A pause longer than
+  `idle_reset_minutes` restarts the work timer.
+- It never reads prompts or replies, and makes no network requests.
+
+## How each agent shows the reminder
+
+| Agent | Wiring | Shows as |
+| --- | --- | --- |
+| Claude Code | Plugin: `.claude-plugin/`, `hooks/hooks.json` (`Stop` hook) | `systemMessage`, shown to the user only |
+| Codex CLI and ChatGPT desktop app | Same plugin. Codex reads `.claude-plugin/marketplace.json` and `hooks/hooks.json`, and sets `CLAUDE_PLUGIN_ROOT` | Hook notice in the UI |
+| Hermes Agent | Native plugin: `plugin.yaml` and `__init__.py` at repo root (`post_llm_call` hook, returns None) | Desktop notification |
+
+Hermes has no user-only notice inside the chat, which is why it uses desktop
+notifications.
+
+## Install
+
+```
+claude plugin marketplace add YahyaZekry/dhikr-hooks && claude plugin install dhikr-hooks@dhikr-hooks
+codex plugin marketplace add YahyaZekry/dhikr-hooks && codex plugin add dhikr-hooks@dhikr-hooks
+hermes plugins install YahyaZekry/dhikr-hooks --enable
+```
+
+After installing:
+
+- Codex: the user must approve the hook once, with `/hooks` in the CLI or
+  Settings > Hooks in the desktop app. Codex skips hooks it has not reviewed.
+- Hermes: restart Hermes.
+
+## Configure
+
+Settings live in `~/.config/dhikr-hooks/config.json`. Unknown keys are
+ignored. The keys and their defaults are in `DEFAULT_CONFIG` in
+`dhikr_hooks.py`.
+
+- `python3 dhikr_hooks.py config` prints the settings in use.
+- The environment variables `DHIKR_HOOKS_CONFIG` and `DHIKR_HOOKS_HOME`
+  override the config path and the state directory. Use them in tests, so the
+  user's real state is never touched.
+
+## Troubleshooting
+
+- "I see no reminder": it only appears every N replies (default 10) or after
+  60 minutes of work. Run `python3 dhikr_hooks.py test --notify` to see both
+  at once.
+- Codex shows nothing: the hook is probably not approved yet. See `/hooks`.
+- A desktop notification flashes and disappears: check that the code still
+  passes `-u critical` to `notify-send`.
+- No notification on Linux at all: run `notify-send test`. If that shows
+  nothing, the desktop's notification daemon or Do Not Disturb is the cause,
+  not dhikr-hooks.
+- To test the hook by hand: `echo '{}' | python3 dhikr_hooks.py hook stop`.
+  With a temporary config that sets `"remind_every_replies": 1`, it prints a
+  `systemMessage`.
+
+## Rules for changes
+
+- Reminders must stay visible to the user only. Never add reminder text to
+  model context.
+- The hook must never break the agent. Catch errors, print `{}`, and exit 0.
+- Keep the engine to the standard library and a single file.
+- Add a new dhikr only together with its correct Arabic text,
+  transliteration and meaning.
