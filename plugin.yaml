@@ -1,5 +1,5 @@
 name: dhikr-hooks
-version: 0.2.0
+version: 0.3.0
 description: "Gentle dhikr and break reminders while you work with AI coding agents. Shown to you only; nothing is added to the model's context. In Hermes the reminders arrive as desktop notifications."
 author: Yahya Zekry
 provides_hooks:

@@ -22,10 +22,15 @@ These keep dhikr-hooks what it is:
    model context, skills or system messages that the model reads.
 2. **The hook never breaks the agent.** Catch every error, print `{}`, and
    exit 0.
-3. **No dependencies.** The engine is one file, `dhikr_hooks.py`, and uses
-   only the Python standard library (3.9+).
-4. **Accurate adhkar only.** Every new dhikr needs its correct Arabic text,
-   transliteration and meaning, and a source.
+3. **No dependencies.** `dhikr_hooks.py` (the hook) and `dhikr_setup.py`
+   (installer and setup) use only the Python standard library (3.9+). The
+   hook never goes online; only setup downloads content.
+4. **Quran and hadith text comes from the source, always.** It's downloaded
+   from QuranEnc.com and HadeethEnc.com and shown exactly as published, with
+   its source line. Never type it by hand, never shorten it. To add a Quran
+   verse, add its reference to `QURAN_REFS`.
+5. **Accurate short adhkar only.** Every new one needs its correct Arabic
+   text, transliteration and meaning, and a source.
 
 ## Testing your change
 
@@ -35,14 +40,22 @@ touched:
 ```bash
 export DHIKR_HOOKS_HOME=$(mktemp -d)
 export DHIKR_HOOKS_CONFIG=$DHIKR_HOOKS_HOME/config.json
-echo '{"remind_every_replies": 1}' > $DHIKR_HOOKS_CONFIG
+export DHIKR_HOOKS_CONTENT=$DHIKR_HOOKS_HOME/content.json
+python3 dhikr_setup.py setup                   # pick content, language, timing
 
 python3 dhikr_hooks.py hook stop < /dev/null   # prints a systemMessage
 python3 dhikr_hooks.py test --notify           # shows both reminders
 ```
 
-If you change the demo, re-render the GIF with `assets/demo/render.sh`
+Set `"remind_every_replies": 1` in that config to get a reminder on every
+call. If you change the hero demo, re-render it with `assets/demo/render.sh`
 (needs `chromium` and `ffmpeg`).
+
+## Adding a new kind of reminder
+
+Kinds are listed in `KINDS` (`dhikr_hooks.py`) and `CONTENT_TYPES`
+(`dhikr_setup.py`). A HadeethEnc-based kind only needs its topic ids in
+`HADITH_TOPICS`. Topic ids are the same in every language.
 
 ## Adding support for another agent
 

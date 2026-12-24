@@ -4,14 +4,16 @@
 Runs as a hook after each agent reply (Claude Code, Codex, Hermes). The
 reminders are shown to you only, as a terminal notice or a desktop
 notification. Nothing is added to the model's context, so the agent's answers
-are never affected.
+are never affected. The hook never goes online: it reads content that
+`dhikr_setup.py` downloaded beforehand.
 
-  - A dhikr every N replies or every N minutes, a different one each time.
+  - A reminder every N replies or every N minutes: short adhkar, adhkar and
+    duas from the Sunnah, Quran verses or hadiths, mixed as you choose.
   - After long nonstop work (default 60 min): a break reminder.
 
 Usage:
-  dhikr_hooks.py setup         choose timing, language and adhkar (interactive)
-  dhikr_hooks.py test          show both reminders now, to check how they look
+  dhikr_hooks.py setup         choose content, language and timing (runs dhikr_setup.py)
+  dhikr_hooks.py test          show a reminder and a break reminder now
   dhikr_hooks.py config        print the active settings and the config file path
   dhikr_hooks.py hook stop     called by the agent after a reply (JSON on stdin/stdout)
 """
@@ -22,18 +24,21 @@ import contextlib
 import fcntl
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
-DATA_DIR = Path(os.environ.get("DHIKR_HOOKS_HOME",
-                               Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "dhikr-hooks"))
-CONFIG_FILE = Path(os.environ.get("DHIKR_HOOKS_CONFIG",
-                                  Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "dhikr-hooks/config.json"))
+_XDG = lambda var, default: Path(os.environ.get(var, Path.home() / default))  # noqa: E731
+DATA_DIR = Path(os.environ.get("DHIKR_HOOKS_HOME", _XDG("XDG_STATE_HOME", ".local/state") / "dhikr-hooks"))
+CONFIG_FILE = Path(os.environ.get("DHIKR_HOOKS_CONFIG", _XDG("XDG_CONFIG_HOME", ".config") / "dhikr-hooks/config.json"))
+CONTENT_FILE = Path(os.environ.get("DHIKR_HOOKS_CONTENT", _XDG("XDG_DATA_HOME", ".local/share") / "dhikr-hooks/content.json"))
+SETUP_SCRIPT = Path(__file__).resolve().with_name("dhikr_setup.py")
+SETUP_COMMAND = f'python3 "{SETUP_SCRIPT}" setup'
 
 DEFAULT_ADHKAR = [
     {"arabic": "سبحان الله وبحمده، سبحان الله العظيم",
@@ -64,19 +69,26 @@ DEFAULT_ADHKAR = [
      "meaning": "My Lord, forgive me and accept my repentance; You are the Accepting of repentance, the Most Merciful"},
 ]
 
-DISPLAY_MODES = {
-    "arabic": "Arabic only",
-    "english": "English meaning only",
-    "arabic+english": "Arabic + English meaning",
-    "all": "Arabic + transliteration + English meaning",
+# Content kinds: (title in Arabic, title in English)
+KINDS = {
+    "adhkar": ("🤍 اذكر الله", "Remember Allah"),
+    "sunnah_adhkar": ("🤍 ذكر من السنة", "Dhikr from the Sunnah"),
+    "duas": ("🤲 دعاء من السنة", "Dua from the Sunnah"),
+    "quran": ("📖 القرآن الكريم", "The Quran"),
+    "hadith": ("📜 حديث شريف", "Hadith"),
 }
 
+DISPLAY_MODES = ("all", "both", "translation", "arabic")
+LEGACY_DISPLAY = {"english": "translation", "arabic+english": "both"}
+
 DEFAULT_CONFIG = {
+    "content": ["adhkar"],         # any of KINDS; reminders take turns between them
+    "language": "en",              # translation language of downloaded content
+    "display": "all",              # all = Arabic + translation (+ transliteration); both; translation; arabic
     "trigger": "replies",          # "replies" or "minutes"
-    "remind_every_replies": 10,    # trigger=replies: one dhikr every N agent replies (0 = off)
-    "remind_every_minutes": 30,    # trigger=minutes: one dhikr with the first reply after N minutes
-    "display": "all",              # see DISPLAY_MODES
-    "adhkar": None,                # None = built-in list; or a list of {arabic, transliteration, meaning}
+    "remind_every_replies": 10,    # trigger=replies: one reminder every N agent replies (0 = off)
+    "remind_every_minutes": 30,    # trigger=minutes: one reminder with the first reply after N minutes
+    "adhkar": None,                # None = built-in short adhkar; or a list of {arabic, transliteration, meaning}
     "break_after_minutes": 60,     # nonstop work before a break reminder (0 = off)
     "break_repeat_minutes": 20,    # repeat the break reminder this often if you keep going
     "idle_reset_minutes": 15,      # a gap this long counts as a break
@@ -91,10 +103,8 @@ SOUND_CANDIDATES = [
     "/System/Library/Sounds/Glass.aiff",
 ]
 
-SETUP_COMMAND = f'python3 "{Path(__file__).resolve()}" setup'
 
-
-# ---------------------------------------------------------------- config & state
+# ---------------------------------------------------------------- config, content & state
 
 def _clean_adhkar(raw) -> list[dict] | None:
     if not isinstance(raw, list):
@@ -119,10 +129,13 @@ def read_user_config() -> dict:
 def load_config() -> dict:
     cfg = dict(DEFAULT_CONFIG)
     cfg.update({k: v for k, v in read_user_config().items() if k in DEFAULT_CONFIG})
+    cfg["display"] = LEGACY_DISPLAY.get(cfg["display"], cfg["display"])
     if cfg["display"] not in DISPLAY_MODES:
         cfg["display"] = "all"
     if cfg["trigger"] not in ("replies", "minutes"):
         cfg["trigger"] = "replies"
+    content = cfg["content"] if isinstance(cfg["content"], list) else []
+    cfg["content"] = [k for k in content if k in KINDS] or ["adhkar"]
     cfg["adhkar"] = _clean_adhkar(cfg["adhkar"]) or DEFAULT_ADHKAR
     return cfg
 
@@ -135,6 +148,29 @@ def save_config(cfg: dict) -> None:
     tmp = CONFIG_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
     tmp.replace(CONFIG_FILE)
+
+
+def load_content() -> list[dict]:
+    with contextlib.suppress(OSError, ValueError):
+        data = json.loads(CONTENT_FILE.read_text())
+        items = data.get("items") if isinstance(data, dict) else None
+        if isinstance(items, list):
+            return [i for i in items if isinstance(i, dict) and i.get("type") in KINDS]
+    return []
+
+
+def pools(cfg: dict) -> dict[str, list[dict]]:
+    """The items of each chosen kind that are actually available."""
+    by_kind: dict[str, list[dict]] = {}
+    downloaded = load_content() if any(k != "adhkar" for k in cfg["content"]) else []
+    for kind in cfg["content"]:
+        if kind == "adhkar":
+            items = [dict(d, type="adhkar") for d in cfg["adhkar"]]
+        else:
+            items = [i for i in downloaded if i["type"] == kind]
+        if items:
+            by_kind[kind] = items
+    return by_kind or {"adhkar": [dict(d, type="adhkar") for d in cfg["adhkar"]]}
 
 
 @contextlib.contextmanager
@@ -163,26 +199,72 @@ def fmt_duration(seconds: float) -> str:
     return f"{h}h {m:02d}m" if h else f"{m}m"
 
 
-def dhikr_lines(d: dict, display: str) -> list[str]:
-    """The lines of one dhikr for a display mode, falling back to whatever text the entry has."""
-    ar, tr, mean = d.get("arabic", ""), d.get("transliteration", ""), d.get("meaning", "")
-    quoted = f"“{mean}”" if mean else ""
-    if display == "arabic":
-        lines = [ar or tr or mean]
-    elif display == "english":
-        lines = [mean or tr or ar]
-    elif display == "arabic+english":
-        lines = [ar, quoted] if ar else [tr, quoted]
+def item_lines(item: dict, cfg: dict) -> list[str]:
+    """The lines of one item for the display mode, falling back to whatever text the item has."""
+    display = cfg["display"]
+    if item.get("type") == "adhkar":
+        ar, tr = item.get("arabic", ""), item.get("transliteration", "")
+        # the built-in meanings are English, so show them only when English or no translation language applies
+        mean = item.get("meaning", "") if cfg["language"] in ("en", "ar") or not ar else ""
+        quoted = f"“{mean}”" if mean else ""
+        if display == "arabic":
+            lines = [ar or tr or mean]
+        elif display == "translation":
+            lines = [mean or tr or ar] if mean else [ar, tr]
+        elif display == "both":
+            lines = [ar or tr, quoted] if mean else [ar, tr]
+        else:
+            lines = [ar, tr, quoted]
     else:
-        lines = [ar, tr, quoted]
-    return [line for line in lines if line]
+        ar, text = item.get("arabic", ""), item.get("text") or ""
+        if display == "arabic":
+            lines = [ar or text]
+        elif display == "translation":
+            lines = [text or ar]
+        else:
+            lines = [ar, text]
+        if item.get("source"):
+            lines.append(f"— {item['source']}")
+    seen, out = set(), []
+    for line in lines:
+        if line and line not in seen:
+            seen.add(line)
+            out.append(line)
+    return out
 
 
-def dhikr_reminder(index: int, cfg: dict) -> tuple[str, str]:
-    """(title, body) for the dhikr at position `index` in the rotation."""
-    adhkar = cfg["adhkar"]
-    title = {"arabic": "🤍 اذكر الله", "english": "🤍 Remember Allah"}.get(cfg["display"], "🤍 اذكر الله · Remember Allah")
-    return title, "\n".join(dhikr_lines(adhkar[index % len(adhkar)], cfg["display"]))
+def item_reminder(item: dict, cfg: dict) -> tuple[str, str]:
+    ar_title, en_title = KINDS.get(item.get("type"), KINDS["adhkar"])
+    if cfg["display"] == "arabic" or cfg["language"] == "ar":
+        title = ar_title
+    elif cfg["display"] == "translation":
+        title = ar_title.split(" ")[0] + " " + en_title
+    else:
+        title = f"{ar_title} · {en_title}"
+    return title, "\n".join(item_lines(item, cfg))
+
+
+def next_reminder(st: dict, cfg: dict) -> tuple[str, str]:
+    """Take turns between the chosen kinds; within a kind, go through a shuffled order without repeats."""
+    by_kind = pools(cfg)
+    kinds = [k for k in cfg["content"] if k in by_kind] or list(by_kind)
+    turn = st.get("turn", 0)
+    kind = kinds[turn % len(kinds)]
+    st["turn"] = turn + 1
+    items = by_kind[kind]
+    seed = st.setdefault("seed", random.randrange(1 << 30))
+    order = list(range(len(items)))
+    random.Random(f"{seed}:{kind}:{len(items)}").shuffle(order)
+    pos = st.setdefault("pos", {})
+    i = pos.get(kind, 0)
+    pos[kind] = (i + 1) % len(items)
+    return item_reminder(items[order[i % len(items)]], cfg)
+
+
+def preview_reminder(cfg: dict) -> tuple[str, str] | None:
+    by_kind = pools(cfg)
+    kind = random.choice([k for k in cfg["content"] if k in by_kind] or list(by_kind))
+    return item_reminder(random.choice(by_kind[kind]), cfg)
 
 
 def break_reminder(worked: float) -> tuple[str, str]:
@@ -192,11 +274,11 @@ def break_reminder(worked: float) -> tuple[str, str]:
 
 def setup_hint() -> tuple[str, str]:
     return ("👋 dhikr-hooks is on",
-            "Reminders use the default settings. To choose replies or minutes, the language, "
-            f"and your adhkar, run this in a terminal:\n{SETUP_COMMAND}")
+            "Choose Quran verses, hadiths, duas or adhkar, your language, and the timing. "
+            f"Run this in a terminal:\n{SETUP_COMMAND}")
 
 
-def _dhikr_due(st: dict, cfg: dict, now: float) -> bool:
+def _reminder_due(st: dict, cfg: dict, now: float) -> bool:
     if cfg["trigger"] == "minutes":
         every = float(cfg["remind_every_minutes"]) * 60
         if every <= 0:
@@ -223,9 +305,8 @@ def on_reply(cfg: dict, now: float | None = None) -> list[tuple[str, str]]:
         st["last_activity"] = now
         st["replies"] = st.get("replies", 0) + 1
 
-        if _dhikr_due(st, cfg, now):
-            due.append(dhikr_reminder(st.get("next_dhikr", 0), cfg))
-            st["next_dhikr"] = (st.get("next_dhikr", 0) + 1) % len(cfg["adhkar"])
+        if _reminder_due(st, cfg, now):
+            due.append(next_reminder(st, cfg))
             st["last_dhikr"] = now
 
         worked = now - st["work_start"]
@@ -272,128 +353,6 @@ def desktop_notify(title: str, body: str, cfg: dict) -> None:
         _spawn(["notify-send", "-u", "critical", "-a", "dhikr-hooks", "-i", "dialog-information", title, body])
 
 
-# ---------------------------------------------------------------- setup wizard
-
-class _Abort(Exception):
-    pass
-
-
-def _ask(prompt: str, default: str = "") -> str:
-    try:
-        answer = input(f"{prompt} [{default}]: " if default else f"{prompt}: ").strip()
-    except EOFError:
-        raise _Abort from None
-    return answer or default
-
-
-def _choose(prompt: str, options: list[str], default: int) -> int:
-    print(prompt)
-    for i, label in enumerate(options, 1):
-        print(f"  {i}. {label}")
-    while True:
-        answer = _ask("Choose a number", str(default))
-        if answer.isdigit() and 1 <= int(answer) <= len(options):
-            return int(answer)
-        print(f"  Please type a number from 1 to {len(options)}.")
-
-
-def _number(prompt: str, default: int, minimum: int = 0) -> int:
-    while True:
-        answer = _ask(prompt, str(default))
-        if answer.isdigit() and int(answer) >= minimum:
-            return int(answer)
-        print(f"  Please type a whole number, {minimum} or more.")
-
-
-def _print_adhkar(adhkar: list[dict], display: str) -> None:
-    for i, d in enumerate(adhkar, 1):
-        lines = dhikr_lines(d, display)
-        print(f"  {i:>2}. {lines[0] if lines else ''}")
-        for extra in lines[1:]:
-            print(f"      {extra}")
-
-
-def _edit_adhkar(adhkar: list[dict], display: str) -> list[dict]:
-    adhkar = [dict(d) for d in adhkar]
-    help_text = ("  Enter      keep this list and continue\n"
-                 "  a          add a new dhikr\n"
-                 "  e 3        edit number 3\n"
-                 "  r 2 5      remove numbers 2 and 5\n"
-                 "  reset      go back to the built-in list")
-    while True:
-        print()
-        _print_adhkar(adhkar, display)
-        print(help_text)
-        cmd = _ask("What would you like to do").split()
-        if not cmd:
-            return adhkar
-        op, args = cmd[0].lower(), cmd[1:]
-        if op == "a":
-            print("  Add a dhikr. Fill in what you have; press Enter to skip a field.")
-            new = {"arabic": _ask("  Arabic"), "transliteration": _ask("  Transliteration"),
-                   "meaning": _ask("  English meaning")}
-            if any(new.values()):
-                adhkar.append(new)
-            else:
-                print("  Nothing entered, so nothing was added.")
-        elif op == "e" and len(args) == 1 and args[0].isdigit() and 1 <= int(args[0]) <= len(adhkar):
-            d = adhkar[int(args[0]) - 1]
-            print("  Press Enter to keep a field as it is.")
-            for key, label in (("arabic", "Arabic"), ("transliteration", "Transliteration"), ("meaning", "English meaning")):
-                d[key] = _ask(f"  {label}", d.get(key, ""))
-        elif op == "r" and args and all(a.isdigit() and 1 <= int(a) <= len(adhkar) for a in args):
-            drop = {int(a) - 1 for a in args}
-            if len(drop) >= len(adhkar):
-                print("  At least one dhikr has to stay.")
-            else:
-                adhkar = [d for i, d in enumerate(adhkar) if i not in drop]
-        elif op == "reset":
-            adhkar = [dict(d) for d in DEFAULT_ADHKAR]
-        else:
-            print("  I didn't understand that. Use one of the options below the list.")
-
-
-def run_setup() -> int:
-    cfg = load_config()
-    print("dhikr-hooks setup. Press Enter to keep the value in [brackets].\n")
-    try:
-        # 1. timing
-        trigger = _choose("1) When should a dhikr appear?",
-                          ["Every few agent replies",
-                           "Every few minutes (it appears with your next agent reply after that time)"],
-                          1 if cfg["trigger"] == "replies" else 2)
-        if trigger == 1:
-            cfg["trigger"] = "replies"
-            cfg["remind_every_replies"] = _number("   Every how many replies?", int(cfg["remind_every_replies"]) or 10, 1)
-        else:
-            cfg["trigger"] = "minutes"
-            cfg["remind_every_minutes"] = _number("   Every how many minutes?", int(cfg["remind_every_minutes"]) or 30, 1)
-
-        # 2. language
-        modes = list(DISPLAY_MODES)
-        print()
-        cfg["display"] = modes[_choose("2) How should each dhikr be shown?", list(DISPLAY_MODES.values()),
-                                       modes.index(cfg["display"]) + 1) - 1]
-
-        # 3. adhkar
-        print("\n3) These are the adhkar that will rotate:")
-        cfg["adhkar"] = _edit_adhkar(cfg["adhkar"], cfg["display"])
-
-        # 4. breaks
-        print()
-        cfg["break_after_minutes"] = _number(
-            "4) Remind you to take a break after how many minutes of nonstop work? (0 = never)",
-            int(cfg["break_after_minutes"]))
-    except (_Abort, KeyboardInterrupt):
-        print("\nSetup cancelled. Nothing was changed.")
-        return 1
-
-    save_config(cfg)
-    print(f"\nSaved to {CONFIG_FILE}\n\nThis is how a reminder will look:\n")
-    print(as_text([dhikr_reminder(0, cfg)]))
-    return 0
-
-
 # ---------------------------------------------------------------- entry points
 
 def run_stop_hook() -> int:
@@ -419,10 +378,10 @@ def main(argv: list[str]) -> int:
     if argv[:2] == ["hook", "stop"]:
         return run_stop_hook()
     if argv[:1] == ["setup"]:
-        return run_setup()
+        return subprocess.call([sys.executable, str(SETUP_SCRIPT), "setup"])
     cfg = load_config()
     if argv[:1] == ["test"]:
-        reminders = [dhikr_reminder(int(time.time()) % len(cfg["adhkar"]), cfg), break_reminder(65 * 60)]
+        reminders = [preview_reminder(cfg), break_reminder(65 * 60)]
         print(as_text(reminders))
         if "--notify" in argv:
             for title, body in reminders:
@@ -430,7 +389,9 @@ def main(argv: list[str]) -> int:
         return 0
     if argv[:1] == ["config"]:
         print(f"config file: {CONFIG_FILE} ({'found' if CONFIG_FILE.exists() else 'not found, using defaults'})")
-        print(json.dumps(cfg, indent=2, ensure_ascii=False))
+        print(f"content file: {CONTENT_FILE} ({len(load_content())} items)")
+        shown = dict(cfg, adhkar=f"{len(cfg['adhkar'])} short adhkar")
+        print(json.dumps(shown, indent=2, ensure_ascii=False))
         return 0
     print(__doc__)
     return 0 if argv[:1] in ([], ["-h"], ["--help"], ["help"]) else 2

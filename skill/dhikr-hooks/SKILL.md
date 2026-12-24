@@ -5,41 +5,66 @@ description: Use when installing, configuring or debugging dhikr-hooks. Covers a
 
 # dhikr-hooks
 
-dhikr-hooks shows dhikr and break reminders to the user while they work with
-an AI coding agent. It is a hook, so the model never sees the reminders.
+dhikr-hooks shows Islamic reminders (short adhkar, adhkar and duas from the
+Sunnah, Quran verses, hadiths) and break reminders to the user while they work
+with an AI coding agent. It is a hook, so the model never sees the reminders.
 Keep it that way: never move reminder text into prompts, context, skills or
 system messages that the model reads.
 
 Repo: https://github.com/YahyaZekry/dhikr-hooks
 
+## Files
+
+| File | Role |
+| --- | --- |
+| `dhikr_hooks.py` | The engine and the hook. Stdlib only, never goes online, reads local content. |
+| `dhikr_setup.py` | The installer and setup TUI. Finds agents, installs, asks the questions, downloads content. Stdlib only. |
+| `install.sh` | One-line bootstrap: downloads the two scripts to a temp dir and runs `dhikr_setup.py install` (or `setup`) with `/dev/tty` as input. |
+| `.claude-plugin/`, `hooks/hooks.json` | Claude Code plugin; Codex reads the same files. |
+| `plugin.yaml`, `__init__.py` | Hermes native plugin (`post_llm_call` hook, returns None, sends desktop notifications). |
+
 ## How it works
 
-- `dhikr_hooks.py` is the whole engine: stdlib only, no dependencies.
 - Every agent reply calls `on_reply()`. It counts replies and tracks how long
   the user has worked without a pause, using a state file under a file lock.
-- With `trigger: "replies"` it returns the next dhikr every
-  `remind_every_replies` replies; with `trigger: "minutes"`, with the first
-  reply after `remind_every_minutes`. The list is the config's `adhkar`, or
-  `DEFAULT_ADHKAR` when unset. `display` picks the language.
+- When a reminder is due (`trigger` = `replies` or `minutes`), `next_reminder()`
+  takes the next kind in turn from `content`, then the next item of that kind
+  in a shuffled order without repeats.
+- Short adhkar come from the config's `adhkar` or `DEFAULT_ADHKAR`. Every other
+  kind comes from `~/.local/share/dhikr-hooks/content.json`, which only
+  `dhikr_setup.py` writes. If that file is missing, the hook falls back to the
+  short adhkar.
 - After `break_after_minutes` of nonstop work it returns a break reminder,
   repeated every `break_repeat_minutes`. A pause longer than
   `idle_reset_minutes` restarts the work timer.
 - On the very first reply, if there is no config file, it shows a one-time
   tip with the exact `setup` command for that install.
-- It never reads prompts or replies, and makes no network requests.
 
-## How each agent shows the reminder
+## Content sources and rules
 
-| Agent | Wiring | Shows as |
-| --- | --- | --- |
-| Claude Code | Plugin: `.claude-plugin/`, `hooks/hooks.json` (`Stop` hook) | `systemMessage`, shown to the user only |
-| Codex CLI and ChatGPT desktop app | Same plugin. Codex reads `.claude-plugin/marketplace.json` and `hooks/hooks.json`, and sets `CLAUDE_PLUGIN_ROOT` | Hook notice in the UI |
-| Hermes Agent | Native plugin: `plugin.yaml` and `__init__.py` at repo root (`post_llm_call` hook, returns None) | Desktop notification |
-
-Hermes has no user-only notice inside the chat, which is why it uses desktop
-notifications.
+- Quran: QuranEnc.com API, per verse, with `without_footnotes_symbols=1`
+  (that endpoint supports it, the surah endpoint doesn't). The verses are the
+  references in `QURAN_REFS`. The text always comes from the API; never type
+  a verse or a hadith from memory.
+- Hadiths: the HadeethEnc.com SQLite download for the chosen language,
+  filtered by the topic ids in `HADITH_TOPICS` (ids are the same in every
+  language). The Arabic database has no `hadeeth_ar` column.
+- Show texts exactly as published. Texts longer than `MAX_CHARS` are left out,
+  never cut.
+- Every item carries its source line: surah and verse with the translation's
+  title and version, or grade · attribution · HadeethEnc.com. Keep it.
+- Send a real User-Agent; Python's default is refused with 403.
+- Languages: `available_languages()` merges HadeethEnc's 72 and QuranEnc's 58
+  (77 in total). Kinds a language doesn't have are skipped during setup.
 
 ## Install
+
+```
+curl -fsSL https://raw.githubusercontent.com/YahyaZekry/dhikr-hooks/main/install.sh | bash
+```
+
+The installer needs a real terminal; an agent should not try to drive it. To
+install for the user from an agent, use the plugin commands instead:
 
 ```
 claude plugin marketplace add YahyaZekry/dhikr-hooks && claude plugin install dhikr-hooks@dhikr-hooks
@@ -51,14 +76,12 @@ After installing:
 
 - Codex: the user must approve the hook once, with `/hooks` in the CLI or
   Settings > Hooks in the desktop app. Codex skips hooks it has not reviewed.
-- Hermes: restart Hermes.
-- Then the user runs `setup` (below). The script's path depends on the install:
-  - Claude Code: `~/.claude/plugins/cache/dhikr-hooks/dhikr-hooks/<version>/dhikr_hooks.py`
-  - Codex: `~/.codex/plugins/cache/dhikr-hooks/dhikr-hooks/<version>/dhikr_hooks.py`
-  - Hermes: `~/.hermes/plugins/dhikr-hooks/dhikr_hooks.py`
-
-  All three read the same `~/.config/dhikr-hooks/config.json`, so running
-  `setup` once covers every agent.
+- Claude Code and Hermes: restart them.
+- The installed copies live in
+  `~/.claude/plugins/cache/dhikr-hooks/dhikr-hooks/<version>/`,
+  `~/.codex/plugins/cache/dhikr-hooks/dhikr-hooks/<version>/` and
+  `~/.hermes/plugins/dhikr-hooks/`. All read the same config and content, so
+  setup once covers every agent.
 
 ## Update
 
@@ -68,62 +91,72 @@ codex plugin marketplace upgrade dhikr-hooks && codex plugin add dhikr-hooks@dhi
 hermes plugins update dhikr-hooks
 ```
 
-After an update, Codex asks the user to approve the hook again in `/hooks`,
-and Claude Code and Hermes need a restart.
+Running the installer again does the same: it updates where already
+installed. After an update, Codex asks the user to approve the hook again in
+`/hooks`, and Claude Code and Hermes need a restart.
 
 ## Configure
 
-The user's way: `python3 <path>/dhikr_hooks.py setup`, an interactive wizard
-(timing, language, adhkar list, breaks). It needs a real terminal, so an agent
-should not try to drive it. To configure on the user's behalf, ask them the
-same questions and write `~/.config/dhikr-hooks/config.json` directly:
+The user's way: `python3 <installed copy>/dhikr_setup.py setup`, or the
+installer with `| bash -s -- setup`. To configure on the user's behalf, ask
+them the same questions and write `~/.config/dhikr-hooks/config.json`:
 
 ```json
-{"trigger": "minutes", "remind_every_minutes": 30, "display": "arabic+english",
- "adhkar": [{"arabic": "الحمد لله", "transliteration": "Alhamdulillah", "meaning": "All praise is due to Allah"}]}
+{"content": ["adhkar", "quran", "duas"], "language": "ur", "display": "both",
+ "trigger": "minutes", "remind_every_minutes": 30}
 ```
 
-- `display`: `"arabic"`, `"english"`, `"arabic+english"` or `"all"`.
-- Omit `adhkar` (or set it to null) to use the built-in list.
-- Unknown keys are ignored. All keys and their defaults are in
-  `DEFAULT_CONFIG` in `dhikr_hooks.py`.
-- Reminders can only appear when the agent replies (that's when hooks run).
-  With `"minutes"`, the dhikr comes with the first reply after the time has
-  passed, never exactly on the clock.
-- `python3 dhikr_hooks.py config` prints the settings in use.
-- The environment variables `DHIKR_HOOKS_CONFIG` and `DHIKR_HOOKS_HOME`
-  override the config path and the state directory. Use them in tests, so the
-  user's real state is never touched.
+- `content`: any of `adhkar`, `sunnah_adhkar`, `duas`, `quran`, `hadith`.
+- `display`: `"all"`, `"both"`, `"translation"` or `"arabic"`.
+- After changing `content` or `language`, the content must be downloaded
+  again. Run setup, or call `download_content()` in `dhikr_setup.py`.
+- Omit `adhkar` (or set it to null) to use the built-in short adhkar.
+- Unknown keys are ignored. All keys and defaults are in `DEFAULT_CONFIG`.
+- Reminders can only appear when the agent replies. With `"minutes"`, the
+  reminder comes with the first reply after the time has passed.
+- `python3 dhikr_hooks.py config` prints the settings and the content count.
+- `DHIKR_HOOKS_CONFIG`, `DHIKR_HOOKS_CONTENT` and `DHIKR_HOOKS_HOME` override
+  the config file, the content file and the state directory. Use them in
+  tests. They do not reach the Hermes plugin, which runs in the gateway
+  process: test Hermes with the real files and clean up afterwards.
 
 ## Troubleshooting
 
 - "I see no reminder": it only appears every N replies (default 10), or
-  every N minutes with the next reply, or after 60 minutes of work. Run `python3 dhikr_hooks.py test --notify` to see both
-  at once.
+  every N minutes with the next reply, or after 60 minutes of work. Run
+  `python3 dhikr_hooks.py test --notify` to see one at once.
+- Only short adhkar appear although other kinds were chosen: the content file
+  is missing or empty. `dhikr_hooks.py config` shows the item count. Run
+  setup again while online.
 - Codex shows nothing: the hook is probably not approved yet. See `/hooks`.
 - A desktop notification flashes and disappears: check that the code still
   passes `-u critical` to `notify-send`.
 - No notification on Linux at all: run `notify-send test`. If that shows
-  nothing, the desktop's notification daemon or Do Not Disturb is the cause,
-  not dhikr-hooks.
+  nothing, the desktop's notification daemon or Do Not Disturb is the cause.
 - An update did not take effect: the version in `.claude-plugin/plugin.json`
   and `plugin.yaml` was not bumped, so the agents kept the old copy.
 - To test the hook by hand: `python3 dhikr_hooks.py hook stop < /dev/null`.
   With a temporary config that sets `"remind_every_replies": 1`, it prints a
   `systemMessage`.
-- To test `setup` without a terminal, feed the answers on stdin from a file,
-  with `DHIKR_HOOKS_CONFIG` pointing at a temporary path.
+- To test setup without a terminal, feed the answers on stdin from a file:
+  without a TTY every menu becomes a numbered prompt.
 
 ## Rules for changes
 
 - Reminders must stay visible to the user only. Never add reminder text to
   model context.
-- The hook must never break the agent. Catch errors, print `{}`, and exit 0.
-- Keep the engine to the standard library and a single file.
-- Add a new dhikr only together with its correct Arabic text,
+- The hook must never break the agent or go online. Catch errors, print
+  `{}`, and exit 0.
+- Both scripts use the standard library only. Keep the hook logic in
+  `dhikr_hooks.py`; network and terminal UI belong in `dhikr_setup.py`.
+- Never type Quran or hadith text yourself. Add Quran verses only as
+  references in `QURAN_REFS`, and check the fetched text fits as a reminder.
+- Add a short dhikr only together with its correct Arabic text,
   transliteration and meaning.
 - Bump the version in `.claude-plugin/plugin.json`, `plugin.yaml` and
   `__version__` in `dhikr_hooks.py` together, on every release.
 - Don't write a command that pipes echo output into an interpreter in any
   file, docs included. Hermes' install scanner flags it and blocks the
-  install. Use `< /dev/null` or an input file instead.
+  install. Check with `hermes plugins validate .` before pushing.
+- The installer's look (colors, menus, preview) is tested in a pseudo-terminal;
+  draw no right border around Arabic text, its width isn't reliable.
