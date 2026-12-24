@@ -434,6 +434,15 @@ def http_json(url: str):
     return json.loads(http_get(url).decode("utf-8"))
 
 
+# English names for languages that have hadiths but no Quran translation (QuranEnc titles give the rest)
+EN_NAMES = {"ru": "Russian", "it": "Italian", "ms": "Malay", "my": "Burmese", "ne": "Nepali", "prs": "Dari",
+            "hu": "Hungarian", "cs": "Czech", "mg": "Malagasy", "wo": "Wolof", "bg": "Bulgarian", "el": "Greek",
+            "uk": "Ukrainian", "bm": "Bambara", "mr": "Marathi", "da": "Danish", "yao": "Yao", "kmr": "Kurmanji",
+            "ceb": "Cebuano", "mdh": "Maguindanao", "ar": "Arabic", "en": "English", "ur": "Urdu", "fa": "Persian", "tr": "Turkish", "id": "Indonesian",
+            "fr": "French", "es": "Spanish", "de": "German", "pt": "Portuguese", "zh": "Chinese", "bn": "Bengali",
+            "hi": "Hindi", "ja": "Japanese", "sw": "Swahili", "ha": "Hausa", "so": "Somali", "ps": "Pashto"}
+
+
 def available_languages() -> list[dict]:
     """Languages with their native names, and whether Quran and hadith content exist in them."""
     hadith = {l["code"]: l.get("native") or l["code"] for l in http_json(f"{HADEETHENC}/languages")}
@@ -443,9 +452,10 @@ def available_languages() -> list[dict]:
         quran.setdefault(t["language_iso_code"], []).append(t)
     langs = []
     for code in sorted(set(hadith) | set(quran) | {"ar"}):
-        name = hadith.get(code) or _quran_language_name(quran.get(code, [{}])[0]) or code
-        langs.append({"code": code, "name": name, "hadith": code in hadith, "quran": code == "ar" or code in quran,
-                      "translations": quran.get(code, [])})
+        english = EN_NAMES.get(code) or _quran_language_name(quran.get(code, [{}])[0]) or code
+        name = hadith.get(code) or english
+        langs.append({"code": code, "name": name, "english": english, "hadith": code in hadith,
+                      "quran": code == "ar" or code in quran, "translations": quran.get(code, [])})
     order = {"ar": 0, "en": 1}
     langs.sort(key=lambda l: (order.get(l["code"], 2), l["name"].lower()))
     return langs
@@ -649,7 +659,8 @@ def run_setup(step0: int = 0, total_extra: int = 0) -> int:
             for l in langs:
                 missing = [] if l["quran"] else ["no Quran"]
                 missing += [] if l["hadith"] else ["no hadith"]
-                opts.append((l["name"], f"{l['code']}" + (f" · {', '.join(missing)}" if missing else "")))
+                english = "" if l["english"].lower() == l["name"].lower() else f"{l['english']} · "
+                opts.append((l["name"], f"{english}{l['code']}" + (f" · {', '.join(missing)}" if missing else "")))
             current = next((i for i, l in enumerate(langs) if l["code"] == cfg["language"]), 1)
             lang = langs[select("Translation language", opts, current, searchable=True)]
             dropped = [t for t in types if (t == "quran" and not lang["quran"]) or
