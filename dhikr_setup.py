@@ -737,21 +737,27 @@ def run_setup(step0: int = 0, total_extra: int = 0) -> int:
 # ═══════════════════════════════════════════════════════════════ install flow
 
 AGENTS = [
+    # prepare: failures ignored (already added / nothing to refresh); install: if it says "already",
+    # the update commands run instead.
     {"id": "claude", "name": "Claude Code", "bin": "claude",
-     "steps": [["claude", "plugin", "marketplace", "add", "{repo}"],
-               ["claude", "plugin", "install", "dhikr-hooks@dhikr-hooks"]],
-     "update": [["claude", "plugin", "marketplace", "update", "dhikr-hooks"],
-                ["claude", "plugin", "update", "dhikr-hooks@dhikr-hooks"]],
+     "prepare": [["claude", "plugin", "marketplace", "add", "{repo}"],
+                 ["claude", "plugin", "marketplace", "update", "dhikr-hooks"]],
+     "install": ["claude", "plugin", "install", "dhikr-hooks@dhikr-hooks"],
+     "update": [["claude", "plugin", "update", "dhikr-hooks@dhikr-hooks"]],
+     "copy": "~/.claude/plugins/cache/dhikr-hooks/dhikr-hooks/{version}/dhikr_hooks.py",
      "after": "Restart Claude Code."},
     {"id": "codex", "name": "Codex", "bin": "codex",
-     "steps": [["codex", "plugin", "marketplace", "add", "{repo}"],
-               ["codex", "plugin", "add", "dhikr-hooks@dhikr-hooks"]],
-     "update": [["codex", "plugin", "marketplace", "upgrade", "dhikr-hooks"],
-                ["codex", "plugin", "add", "dhikr-hooks@dhikr-hooks"]],
+     "prepare": [["codex", "plugin", "marketplace", "add", "{repo}"],
+                 ["codex", "plugin", "marketplace", "upgrade", "dhikr-hooks"]],
+     "install": ["codex", "plugin", "add", "dhikr-hooks@dhikr-hooks"],
+     "update": [["codex", "plugin", "add", "dhikr-hooks@dhikr-hooks"]],
+     "copy": "~/.codex/plugins/cache/dhikr-hooks/dhikr-hooks/{version}/dhikr_hooks.py",
      "after": "Approve the hook once: /hooks in Codex, or Settings → Hooks in the ChatGPT app."},
     {"id": "hermes", "name": "Hermes Agent", "bin": "hermes",
-     "steps": [["hermes", "plugins", "install", "{repo}", "--enable", "--yes-deps"]],
-     "update": [["hermes", "plugins", "update", "dhikr-hooks"]],
+     "prepare": [],
+     "install": ["hermes", "plugins", "install", "{repo}", "--enable", "--yes-deps"],
+     "update": [["hermes", "plugins", "update", "dhikr-hooks"], ["hermes", "plugins", "enable", "dhikr-hooks"]],
+     "copy": "~/.hermes/plugins/dhikr-hooks/dhikr_hooks.py",
      "after": "Restart Hermes."},
 ]
 
@@ -775,21 +781,38 @@ def _run(cmd: list[str]) -> tuple[bool, str]:
     return r.returncode == 0, text
 
 
+def _installed_version(agent: dict) -> str | None:
+    """The engine version of the installed copy, or None when it can't be found."""
+    version = engine.__version__
+    path = Path(os.path.expanduser(agent["copy"].replace("{version}", version)))
+    if not path.exists():
+        return None
+    m = re.search(r'__version__ = "([^"]+)"', path.read_text(errors="ignore"))
+    return m.group(1) if m else None
+
+
 def install_into(agent: dict) -> tuple[bool, str]:
-    already = re.compile(r"already|exists", re.I)
-    for cmd in agent["steps"]:
-        cmd = [part.replace("{repo}", REPO) for part in cmd]
-        good, text = _run(cmd)
-        if not good and already.search(text):
-            # installed before: update instead
-            for ucmd in agent["update"]:
-                good, text = _run(ucmd)
-                if not good:
-                    return False, text
-            return True, "updated"
-        if not good:
-            return False, text
-    return True, "installed"
+    fill = lambda cmd: [part.replace("{repo}", REPO) for part in cmd]  # noqa: E731
+    for cmd in agent["prepare"]:
+        _run(fill(cmd))
+    good, text = _run(fill(agent["install"]))
+    verb = "installed"
+    if not good and re.search(r"already|exists", text, re.I):
+        verb = "updated"
+        for cmd in agent["update"]:
+            good, text = _run(fill(cmd))
+            if not good and "enable" not in cmd:
+                return False, text
+        good = True
+    if not good:
+        return False, text
+    if os.environ.get("DHIKR_HOOKS_SKIP_VERIFY"):  # demo recordings with stand-in agents
+        return True, verb
+    got = _installed_version(agent)
+    if got != engine.__version__:
+        return False, (f"the agent still has an older copy ({got or 'not found'}); "
+                       f"expected {engine.__version__}. Try again in a few minutes.")
+    return True, f"{verb} · v{got}"
 
 
 def setup_command() -> str:
