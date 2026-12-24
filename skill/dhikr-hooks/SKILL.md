@@ -52,6 +52,24 @@ After installing:
 - Codex: the user must approve the hook once, with `/hooks` in the CLI or
   Settings > Hooks in the desktop app. Codex skips hooks it has not reviewed.
 - Hermes: restart Hermes.
+- Then the user runs `setup` (below). The script's path depends on the install:
+  - Claude Code: `~/.claude/plugins/cache/dhikr-hooks/dhikr-hooks/<version>/dhikr_hooks.py`
+  - Codex: `~/.codex/plugins/cache/dhikr-hooks/dhikr-hooks/<version>/dhikr_hooks.py`
+  - Hermes: `~/.hermes/plugins/dhikr-hooks/dhikr_hooks.py`
+
+  All three read the same `~/.config/dhikr-hooks/config.json`, so running
+  `setup` once covers every agent.
+
+## Update
+
+```
+claude plugin marketplace update dhikr-hooks && claude plugin update dhikr-hooks@dhikr-hooks
+codex plugin marketplace upgrade dhikr-hooks && codex plugin add dhikr-hooks@dhikr-hooks
+hermes plugins update dhikr-hooks
+```
+
+After an update, Codex asks the user to approve the hook again in `/hooks`,
+and Claude Code and Hermes need a restart.
 
 ## Configure
 
@@ -69,7 +87,9 @@ same questions and write `~/.config/dhikr-hooks/config.json` directly:
 - Omit `adhkar` (or set it to null) to use the built-in list.
 - Unknown keys are ignored. All keys and their defaults are in
   `DEFAULT_CONFIG` in `dhikr_hooks.py`.
-
+- Reminders can only appear when the agent replies (that's when hooks run).
+  With `"minutes"`, the dhikr comes with the first reply after the time has
+  passed, never exactly on the clock.
 - `python3 dhikr_hooks.py config` prints the settings in use.
 - The environment variables `DHIKR_HOOKS_CONFIG` and `DHIKR_HOOKS_HOME`
   override the config path and the state directory. Use them in tests, so the
@@ -77,8 +97,8 @@ same questions and write `~/.config/dhikr-hooks/config.json` directly:
 
 ## Troubleshooting
 
-- "I see no reminder": it only appears every N replies (default 10) or after
-  60 minutes of work. Run `python3 dhikr_hooks.py test --notify` to see both
+- "I see no reminder": it only appears every N replies (default 10), or
+  every N minutes with the next reply, or after 60 minutes of work. Run `python3 dhikr_hooks.py test --notify` to see both
   at once.
 - Codex shows nothing: the hook is probably not approved yet. See `/hooks`.
 - A desktop notification flashes and disappears: check that the code still
@@ -86,9 +106,13 @@ same questions and write `~/.config/dhikr-hooks/config.json` directly:
 - No notification on Linux at all: run `notify-send test`. If that shows
   nothing, the desktop's notification daemon or Do Not Disturb is the cause,
   not dhikr-hooks.
+- An update did not take effect: the version in `.claude-plugin/plugin.json`
+  and `plugin.yaml` was not bumped, so the agents kept the old copy.
 - To test the hook by hand: `python3 dhikr_hooks.py hook stop < /dev/null`.
   With a temporary config that sets `"remind_every_replies": 1`, it prints a
   `systemMessage`.
+- To test `setup` without a terminal, feed the answers on stdin from a file,
+  with `DHIKR_HOOKS_CONFIG` pointing at a temporary path.
 
 ## Rules for changes
 
@@ -98,3 +122,8 @@ same questions and write `~/.config/dhikr-hooks/config.json` directly:
 - Keep the engine to the standard library and a single file.
 - Add a new dhikr only together with its correct Arabic text,
   transliteration and meaning.
+- Bump the version in `.claude-plugin/plugin.json`, `plugin.yaml` and
+  `__version__` in `dhikr_hooks.py` together, on every release.
+- Don't write a command that pipes echo output into an interpreter in any
+  file, docs included. Hermes' install scanner flags it and blocks the
+  install. Use `< /dev/null` or an input file instead.
