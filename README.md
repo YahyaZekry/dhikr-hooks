@@ -207,8 +207,10 @@ IslamHouse team reviewed or endorses this project.
 claude plugin uninstall dhikr-hooks@dhikr-hooks
 codex plugin remove dhikr-hooks@dhikr-hooks
 hermes plugins remove dhikr-hooks
-rm -rf ~/.config/dhikr-hooks ~/.local/share/dhikr-hooks ~/.local/state/dhikr-hooks
 ```
+
+Then delete the folders `~/.config/dhikr-hooks`, `~/.local/share/dhikr-hooks`
+and `~/.local/state/dhikr-hooks` if you want to remove your settings too.
 
 ## Suggestions welcome
 
