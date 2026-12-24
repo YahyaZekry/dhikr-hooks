@@ -747,7 +747,8 @@ AGENTS = [
 
 def _version(binary: str) -> str:
     try:
-        r = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=15)
+        r = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=15,
+                           stdin=subprocess.DEVNULL)  # some CLIs read stdin and would eat the user's keys
         first = (r.stdout or r.stderr).strip().splitlines()
         return re.sub(r"\s+", " ", first[0])[:40] if first else ""
     except Exception:
