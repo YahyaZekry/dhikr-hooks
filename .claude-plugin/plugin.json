@@ -1,6 +1,6 @@
 {
   "name": "dhikr-hooks",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Gentle Islamic reminders (adhkar, duas, Quran, hadith in 77 languages) and break reminders while you work with AI coding agents. Shown to you only; nothing is added to the model's context.",
   "author": {
     "name": "Yahya Zekry"

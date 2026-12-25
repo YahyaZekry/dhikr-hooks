@@ -504,7 +504,7 @@ def build_quran(lang: dict, report) -> list[dict]:
             if text is not None and (not text or len(text) > MAX_CHARS):
                 continue
             ref = f"{names.get(str(s), '')} {s}:{a}".strip()
-            source = f"{ref} · QuranEnc.com" + (f", {translation['title']}, v{translation['version']}" if translation else "")
+            source = f"{ref} · Source: QuranEnc.com" + (f", {translation['title']}, v{translation['version']}" if translation else "")
             items.append({"type": "quran", "arabic": r.get("arabic_text", "").strip(), "text": text, "source": source})
     return items
 
@@ -551,7 +551,10 @@ def build_hadiths(code: str, types: list[str], report) -> list[dict]:
             if hid in used or not text or len(text) > MAX_CHARS or len(arabic) > MAX_CHARS:
                 continue
             used.add(hid)
-            source = " · ".join(p for p in [(grade or "").strip(), (attribution or "").strip(), "HadeethEnc.com"] if p)
+            # credit wording requested by the HadeethEnc team: "Source: HadeethEnc.com" + link to the hadith
+            link = f"https://hadeethenc.com/{code}/browse/hadith/{hid}"
+            source = " · ".join(p for p in [(grade or "").strip(), (attribution or "").strip(),
+                                            "Source: HadeethEnc.com", link] if p)
             items.append({"type": kind, "arabic": arabic if code != "ar" else "", "text": text, "source": source})
     db.close()
     return items

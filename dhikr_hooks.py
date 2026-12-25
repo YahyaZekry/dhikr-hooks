@@ -31,7 +31,7 @@ import sys
 import time
 from pathlib import Path
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 _XDG = lambda var, default: Path(os.environ.get(var, Path.home() / default))  # noqa: E731
 DATA_DIR = Path(os.environ.get("DHIKR_HOOKS_HOME", _XDG("XDG_STATE_HOME", ".local/state") / "dhikr-hooks"))

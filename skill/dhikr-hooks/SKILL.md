@@ -51,8 +51,16 @@ Repo: https://github.com/YahyaZekry/dhikr-hooks
   language). The Arabic database has no `hadeeth_ar` column.
 - Show texts exactly as published. Texts longer than `MAX_CHARS` are left out,
   never cut.
-- Every item carries its source line: surah and verse with the translation's
-  title and version, or grade · attribution · HadeethEnc.com. Keep it.
+- Every item carries its source line, in the wording the IslamHouse team
+  asked for: `<surah> <s:a> · Source: QuranEnc.com, <translation title>, v<version>`
+  or `<grade> · <attribution> · Source: HadeethEnc.com · https://hadeethenc.com/<lang>/browse/hadith/<id>`.
+  Keep it. Their conditions (exact text, source shown, free for users,
+  latest version, report errors to admin@islamhouse.com) are in CONTRIBUTING.md.
+- Hisn al-Muslim (adhkar book) is not used yet: it only exists as book files.
+  Add it when its structured data appears on dev.islamiccontent.org, with the
+  credit "Hisn al-Muslim, Said ibn Ali ibn Wahf Al-Qahtani. Source: IslamHouse.com"
+  and the book's link. Showing only the dhikr words without the narrator is
+  allowed, as long as the words are unchanged.
 - Send a real User-Agent; Python's default is refused with 403.
 - Languages: `available_languages()` merges HadeethEnc's 72 and QuranEnc's 58
   (77 in total). Kinds a language doesn't have are skipped during setup.

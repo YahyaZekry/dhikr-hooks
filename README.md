@@ -198,6 +198,11 @@ The Quran translations and the hadiths come from the
 [![Quran translations: QuranEnc.com](https://islamhouse-api.github.io/multilingual-quran-hadith-islamic-content-database-api-hub/assets/badges/quranenc.svg)](https://quranenc.com)
 [![Hadith: HadeethEnc.com](https://islamhouse-api.github.io/multilingual-quran-hadith-islamic-content-database-api-hub/assets/badges/hadeethenc.svg)](https://hadeethenc.com)
 
+Every reminder shows its source next to the text, as the IslamHouse team
+asked: "Source: HadeethEnc.com" with a link to the hadith, or "Source:
+QuranEnc.com" with the translation's title and version. Found an error in a
+text? Please report it to them at admin@islamhouse.com.
+
 The badges say where the texts come from. They don't mean that the
 IslamHouse team reviewed or endorses this project.
 

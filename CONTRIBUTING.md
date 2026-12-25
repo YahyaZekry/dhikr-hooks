@@ -32,6 +32,20 @@ These keep dhikr-hooks what it is:
 5. **Accurate short adhkar only.** Every new one needs its correct Arabic
    text, transliteration and meaning, and a source.
 
+## Content from IslamHouse
+
+The Quran translations (QuranEnc.com) and hadiths (HadeethEnc.com) are used
+with the IslamHouse.com team's permission, on their conditions:
+
+- The text is shown exactly as published, without any change.
+- The source is shown where the content appears: "Source: HadeethEnc.com"
+  with a link to the hadith, and "Source: QuranEnc.com" with the translation's
+  title and version. Hisn al-Muslim, when added, needs: "Hisn al-Muslim, Said
+  ibn Ali ibn Wahf Al-Qahtani. Source: IslamHouse.com" with the book's link.
+- The content stays free for every user.
+- Setup always downloads their latest version. If you find an error in their
+  text, report it to them at admin@islamhouse.com (and open an issue here).
+
 ## Testing your change
 
 Use a temporary state directory and config, so your real state is never
